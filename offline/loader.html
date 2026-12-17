@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Uni-Dashboard</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Uni-Dashboard">
+<meta name="theme-color" content="#6d3a8c">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121417);--ink:light-dark(#1d2228,#e8eaed);--mute:light-dark(#5c6670,#9aa3ad);--line:light-dark(#e3e6ea,#2a2f35);--m:#6d3a8c}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;padding:24px}
+main{width:min(380px,100%)}
+img{width:72px;height:72px;border-radius:18px;display:block;margin-bottom:18px}
+h1{font:800 30px/1.1 "Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+p{color:var(--mute);margin:0 0 18px}
+input{width:100%;font:inherit;font-size:17px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+input:focus{outline:2px solid var(--m);outline-offset:1px}
+button{width:100%;margin-top:10px;font:inherit;font-weight:700;padding:12px;border:0;border-radius:12px;background:var(--m);color:#fff;cursor:pointer;min-height:48px}
+button:disabled{opacity:.6;cursor:default}
+#msg{margin:12px 0 0;min-height:1.5em;font-size:15px}
+#msg.err{color:light-dark(#b3361f,#ff8a73);font-weight:600}
+</style>
+</head><body>
+<main>
+ <img src="icons/icon-192.png" alt="">
+ <h1>Uni-Dashboard</h1>
+ <p id="lead">Geschützter Bereich. Bitte Passwort eingeben.</p>
+ <form id="f" hidden>
+  <input id="pw" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" placeholder="Passwort" aria-label="Passwort" required>
+  <button id="go" type="submit">Entsperren</button>
+ </form>
+ <p id="msg" role="status" aria-live="polite"></p>
+</main>
+<script>
+(()=>{
+const W=__WRAP__;
+const S=crypto.subtle,enc=new TextEncoder(),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const $=s=>document.querySelector(s),msg=(t,err)=>{$("#msg").textContent=t;$("#msg").className=err?"err":""};
+const db=()=>new Promise((ok,no)=>{const r=indexedDB.open("ud-keys",1);r.onupgradeneeded=()=>r.result.createObjectStore("k");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const get=async()=>{const d=await db();return new Promise(ok=>{const q=d.transaction("k").objectStore("k").get("keys");q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})};
+const put=async v=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction("k","readwrite");const s=t.objectStore("k");v?s.put(v,"keys"):s.delete("keys");t.oncomplete=ok;t.onerror=()=>no(t.error)})};
+if(!("serviceWorker" in navigator)||!window.indexedDB||!S){msg("Dieser Browser unterstützt die App nicht. Bitte Safari oder Chrome verwenden.",1);return}
+const reg=navigator.serviceWorker.register("sw.js");
+async function enter(){
+  $("#f").hidden=true;$("#lead").textContent="Entsperrt.";
+  msg(navigator.serviceWorker.controller?"Wird geöffnet …":"Offline-Speicher wird angelegt … (beim ersten Mal ca. 5 MB, bitte mit Internet)");
+  try{await reg;await navigator.serviceWorker.ready}catch(e){msg("Offline-Speicher konnte nicht angelegt werden. Bitte mit Internet neu laden.",1);return}
+  if(!navigator.serviceWorker.controller)await new Promise(ok=>navigator.serviceWorker.addEventListener("controllerchange",ok,{once:true}));
+  location.replace("app.html"+location.hash)}
+async function unlock(pw){
+  const base=await S.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveKey"]);
+  const kek=await S.deriveKey({name:"PBKDF2",salt:ub(W.salt),iterations:W.iter,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["decrypt"]);
+  let raw;try{raw=await S.decrypt({name:"AES-GCM",iv:ub(W.iv)},kek,ub(W.wrapped))}catch(e){return false}
+  const aes=await S.importKey("raw",raw,"AES-GCM",false,["decrypt"]);
+  const hm=await S.importKey("raw",raw,{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  await put({aes,hm});return true}
+$("#f").onsubmit=async e=>{e.preventDefault();const pw=$("#pw").value.trim();if(!pw)return;
+  $("#go").disabled=true;msg("Wird geprüft …");
+  try{if(await unlock(pw)){enter();return}msg("Falsches Passwort.",1)}catch(err){msg("Entsperren fehlgeschlagen: "+(err&&err.message||err),1)}
+  $("#go").disabled=false;$("#pw").select()};
+(async()=>{
+  if(/[?&]relock\b/.test(location.search)){await put(null).catch(()=>{});history.replaceState(null,"",location.pathname+location.hash);msg("Bitte das Passwort erneut eingeben.",1)}
+  const k=await get().catch(()=>null);
+  if(k){enter();return}
+  $("#f").hidden=false;$("#pw").focus()})();
+})();
+</script>
+</body></html>

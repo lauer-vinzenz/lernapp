@@ -1,0 +1,9 @@
+/* Offline-Version: Funktionen ohne claude.ai ausblenden */
+#askfab,#ask,#askmini,#planask{display:none!important}
+.offbadge{display:inline-block;margin-top:10px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--mute)}
+#offbox{max-width:760px;margin-top:16px;border:1px solid var(--line);border-radius:14px;padding:14px 16px;zoom:var(--zm,1)}
+#offbox .offhead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+#offbox .btns{margin-top:4px}
+#offbox textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--soft);color:var(--ink);margin-top:10px}
+#pxmsg:empty{display:none}
+#swtoast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);z-index:60;display:flex;gap:12px;align-items:center;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:8px 8px 8px 16px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-weight:600;max-width:calc(100vw - 32px)}

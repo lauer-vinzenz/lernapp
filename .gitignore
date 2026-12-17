@@ -1,0 +1,6 @@
+# Rohquelle aus dem Artifact – enthält Noten, Lernplan, BA, Persönliches. Nie committen.
+src/
+.src-new-*/
+.DS_Store
+__pycache__/
+private/
